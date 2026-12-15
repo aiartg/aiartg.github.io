@@ -271,6 +271,8 @@
       .btn-post:hover { filter: brightness(1.09); }
       .btn-prompt { background: transparent; color: var(--ink); }
       .btn-prompt:hover { background: var(--ink); color: var(--paper); }
+      /* 死链卡片：原帖已删除的弱化占位（不可点击，墨色淡化、无下划线、cursor 默认） */
+      .btn-dead { background: transparent; border-color: var(--line); color: var(--ink-3); cursor: default; }
 
       /* ---------- 章节题 ---------- */
       .sec-head { display: flex; align-items: baseline; gap: 12px; margin-bottom: clamp(12px, 1.8vw, 16px); }
@@ -444,6 +446,25 @@
         font-family: "Noto Serif SC", serif; font-size: 12.5px; font-weight: 600;
         letter-spacing: 0.14em; color: var(--ink-3); font-variant-numeric: tabular-nums; white-space: nowrap;
       }
+      /* 死链影像卡片：媒体区左下角弱化小签（不可点击；影像卡片本无原帖按钮） */
+      .vcard .vdead {
+        position: absolute; left: 8px; bottom: 8px; z-index: 2;
+        padding: 3px 7px; border-radius: 3px;
+        background: rgba(24, 19, 10, 0.55); color: #cfc4a6;
+        font-size: 11.5px; font-weight: 700; line-height: 1; letter-spacing: 0.06em;
+        pointer-events: none;
+      }
+      /* 视频不可播放降级：自托管封面静态画面 + 弱化提示行（视频徽标/时长仍在其上） */
+      .vcard .vfail { position: absolute; inset: 0; z-index: 1; display: block; background: var(--paper-2); }
+      .vcard .vfail[hidden], .vlb-fail[hidden] { display: none; }
+      .vcard .vfail img { position: absolute; inset: 0; width: 100%; height: 100%; object-fit: cover; }
+      .vfail-note {
+        position: absolute; left: 50%; bottom: 10px; transform: translateX(-50%);
+        width: max-content; max-width: calc(100% - 16px); padding: 4px 10px; border-radius: 3px;
+        background: rgba(24, 19, 10, 0.72); color: #e6dcc0;
+        font-size: 11.5px; font-weight: 700; letter-spacing: 0.04em; line-height: 1.5;
+        text-align: center; pointer-events: none;
+      }
       .vopen { cursor: pointer; }
       .vopen:hover .t, .vopen.t:hover { color: var(--cinnabar); }
       /* 视频灯箱：单栏宽幅，视频在上、题跋在下 */
@@ -453,6 +474,12 @@
         display: block; width: 100%; max-height: 62dvh;
         background: #171208; box-shadow: 0 24px 70px rgba(0, 0, 0, 0.6);
       }
+      /* 视频灯箱不可播放降级：封面静态画面占位，提示行叠于下缘 */
+      .vlb-fail { position: relative; }
+      .vlb-fail img {
+        display: block; width: 100%; max-height: 62dvh; object-fit: contain;
+        background: #171208; box-shadow: 0 24px 70px rgba(0, 0, 0, 0.6);
+      }
       .vlb-meta {
         color: #b7ab8d; font-size: 12.5px; font-weight: 700;
         letter-spacing: 0.2em; margin-top: 8px; font-variant-numeric: tabular-nums;
@@ -460,6 +487,7 @@
       .vlb .prompt-box .prompt-text { max-height: 44dvh; overflow-y: auto; -webkit-overflow-scrolling: touch; padding-right: 4px; }
       @media (max-width: 860px) {
         .vlb video { max-height: 52dvh; }
+        .vlb-fail img { max-height: 52dvh; }
       }
 
       /* ---------- 策展人手记 ---------- */
@@ -650,14 +678,17 @@
       .to-top {
         position: fixed; right: calc(16px + env(safe-area-inset-right)); bottom: calc(18px + env(safe-area-inset-bottom));
         z-index: 80; width: 46px; height: 46px; padding: 0; border-radius: 50%;
-        display: grid; place-items: center;
+        display: none; place-items: center;
         background: linear-gradient(150deg, color-mix(in srgb, var(--seal) 88%, #fff 6%), var(--seal) 55%, var(--cinnabar-deep));
         border: 1px solid var(--cinnabar-deep); color: #fff7e8;
         box-shadow: var(--shadow-sm), inset 0 0 0 1px rgba(248, 239, 219, 0.35);
-        opacity: 0; visibility: hidden; transform: translateY(8px);
-        transition: opacity 0.3s ease, transform 0.3s ease, visibility 0.3s;
+        opacity: 0; transform: translateY(8px);
+        transition: opacity 0.3s ease, transform 0.3s ease;
       }
-      .to-top.show { opacity: 1; visibility: visible; transform: none; }
+      .to-top.show { display: grid; opacity: 1; transform: none; }
+      @starting-style {
+        .to-top.show { opacity: 0; transform: translateY(8px); }
+      }
       .to-top svg { width: 20px; height: 20px; }
 
       /* ---------- 响应式 ---------- */
@@ -881,6 +912,10 @@
           <div class="lb-imgwrap">
             <div class="lb-stage">
               <video id="vlbVideo" controls autoplay playsinline referrerpolicy="no-referrer"></video>
+              <div class="vfail vlb-fail" id="vlbFail" hidden>
+                <img id="vlbFailImg" alt="" />
+                <span class="vfail-note">视频暂不可播放 · 提示词仍可复制</span>
+              </div>
             </div>
           </div>
           <figcaption>
@@ -3630,7 +3665,9 @@ topic: "国风古装"
           '<span class="cat">' + w.catName + '</span>' +
           '<span class="d">' + descHtml + "</span>" +
           '<span class="btn-row">' +
-          '<a class="btn btn-post" href="' + w.post + '" target="_blank" rel="noopener noreferrer">' + ICON_LINK + '原帖链接 ↗</a>' +
+          (w.dead
+            ? '<span class="btn btn-dead" aria-disabled="true">原帖已删除</span>'
+            : '<a class="btn btn-post" href="' + w.post + '" target="_blank" rel="noopener noreferrer">' + ICON_LINK + '原帖链接 ↗</a>') +
           '<button class="btn btn-prompt" type="button" data-open="' + i + '">' + ICON_DOC + '提示词</button>' +
           "</span></figcaption>";
         var cardImg = card.querySelector("img");
@@ -3688,8 +3725,10 @@ topic: "国风古装"
         card.style.setProperty("--d", (i % 2) * 0.08 + "s");
         card.innerHTML =
           '<span class="vmedia"><img class="vbackdrop fdin" src="img/' + v.id + '-v.jpg" alt="" aria-hidden="true" draggable="false" loading="lazy" decoding="async" /><video class="fdin" src="' + v.video_url + '" poster="img/' + v.id + '-v.jpg" controls preload="none" playsinline referrerpolicy="no-referrer"></video>' +
+          '<span class="vfail" hidden><img src="img/' + v.id + '-v.jpg" alt="" loading="lazy" decoding="async" /><span class="vfail-note">视频暂不可播放 · 提示词仍可复制</span></span>' +
           '<span class="vbadge" aria-hidden="true"><svg viewBox="0 0 24 24" fill="currentColor" aria-hidden="true"><path d="M8 5.5v13l11-6.5z"/></svg>视频</span>' +
-          (typeof v.dur === "number" ? '<span class="vdur" aria-hidden="true">' + fmtDur(v.dur) + '</span>' : '') + '</span>' +
+          (typeof v.dur === "number" ? '<span class="vdur" aria-hidden="true">' + fmtDur(v.dur) + '</span>' : '') +
+          (v.dead ? '<span class="vdead">原帖已删除</span>' : '') + '</span>' +
           '<figcaption class="plaque"><span class="card-top vopen" data-vopen="' + i + '" role="button" tabindex="0" aria-label="打开《' + v.title + '》影像详情"><span class="no">影像 No.' + num + '</span>' +
           '<span class="vdate">' + vDateStr(v.created_at) + '</span></span>' +
           '<span class="t vopen" data-vopen="' + i + '" role="button" tabindex="0"><span class="vseal" aria-hidden="true">影</span>' + v.title + '</span>' +
@@ -3702,6 +3741,10 @@ topic: "国风古装"
         vBd.addEventListener("error", vFadeIn);
         vVid.addEventListener("loadeddata", vFadeIn);
         if (vBd.complete && vBd.naturalWidth > 0) vFadeIn();
+        var vFail = card.querySelector(".vfail");
+        var vFailImg = vFail.querySelector("img");
+        vFailImg.addEventListener("error", function () { vFailImg.style.display = "none"; });
+        watchVideoFail(vVid, function () { vFail.hidden = false; vFadeIn(); }, function () { vFail.hidden = true; });
         vgrid.appendChild(card);
       });
 
@@ -3772,6 +3815,44 @@ topic: "国风古装"
         }, { passive: true });
       }
 
+      /* 视频不可播放监测：error（含 source error，捕获阶段监听）或 stalled 后 readyState 仍为 0 超过约 8 秒
+         → onFail 降级为封面静态画面；其后若数据迟到（loadeddata/canplay）→ onRecover 恢复视频 */
+      function watchVideoFail(video, onFail, onRecover) {
+        var failed = false;
+        var stallTimer = null;
+        function clearStall() {
+          if (stallTimer) { clearTimeout(stallTimer); stallTimer = null; }
+        }
+        function fail() {
+          clearStall();
+          if (failed) return;
+          failed = true;
+          try { video.pause(); } catch (e) {}
+          onFail();
+        }
+        video.addEventListener("error", fail, true);
+        video.addEventListener("stalled", function () {
+          if (failed || video.readyState > 0 || stallTimer) return;
+          stallTimer = setTimeout(function () {
+            stallTimer = null;
+            if (!failed && video.readyState === 0) fail();
+          }, 8000);
+        });
+        function dataArrived() {
+          clearStall();
+          if (failed) {
+            failed = false;
+            if (onRecover) onRecover();
+          }
+        }
+        video.addEventListener("loadeddata", dataArrived);
+        video.addEventListener("canplay", dataArrived);
+        video.addEventListener("emptied", clearStall);
+        return {
+          reset: function () { failed = false; clearStall(); }
+        };
+      }
+
       /* ---------- 影像灯箱 ---------- */
       var vlb = document.getElementById("videoLightbox");
       var vlbScroll = document.getElementById("vlbScroll");
@@ -3786,6 +3867,18 @@ topic: "国风古装"
       var vlbCopy = document.getElementById("vlbCopy");
       var vlbCopyTop = document.getElementById("vlbCopyTop");
       var vlbCopyLink = document.getElementById("vlbCopyLink");
+      var vlbFail = document.getElementById("vlbFail");
+      var vlbFailImg = document.getElementById("vlbFailImg");
+      vlbFailImg.addEventListener("error", function () { vlbFailImg.style.display = "none"; });
+      var vlbWatch = watchVideoFail(vlbVideo, function () {
+        vlbFailImg.style.display = "";
+        vlbFailImg.src = "img/" + VSORTED[vCurrent].id + "-v.jpg";
+        vlbVideo.style.display = "none";
+        vlbFail.hidden = false;
+      }, function () {
+        vlbFail.hidden = true;
+        vlbVideo.style.display = "";
+      });
       var vCurrent = 0;
       var vLastFocus = null;
       var vlbPromptLoading = document.getElementById("vlbPromptLoading");
@@ -3829,6 +3922,9 @@ topic: "国风古装"
         var v = VSORTED[vCurrent];
         var num = String(v.vno).padStart(2, "0");
         var date = vDateStr(v.created_at);
+        vlbWatch.reset();
+        vlbFail.hidden = true;
+        vlbVideo.style.display = "";
         vlbVideo.src = v.video_url;
         vlbVideo.poster = "img/" + v.id + "-v.jpg";
         vlbTitle.textContent = "《" + v.title + "》";
@@ -3843,13 +3939,18 @@ topic: "国风古装"
         vlbScroll.scrollTop = 0;
         preloadVideoPoster(vCurrent - 1);
         preloadVideoPoster(vCurrent + 1);
-        try { history.replaceState(null, "", "#v-" + v.vno); } catch (e) {}
+        try { history.replaceState(null, "", "#id-" + v.id); } catch (e) {}
         var pr = vlbVideo.play();
         if (pr && pr.catch) pr.catch(function () {});
       }
       var vlbCloseTimer = null;
       function openVlb(i, trigger) {
         if (vlbCloseTimer) { clearTimeout(vlbCloseTimer); vlbCloseTimer = null; vlb.classList.remove("closing"); }
+        if (typeof lb !== "undefined" && lb && lb.classList.contains("open")) {
+          if (typeof lbCloseTimer !== "undefined" && lbCloseTimer) { clearTimeout(lbCloseTimer); lbCloseTimer = null; }
+          lb.classList.remove("open");
+          lb.classList.remove("closing");
+        }
         vLastFocus = trigger || document.activeElement;
         vShow(i);
         vlb.classList.add("open");
@@ -3861,7 +3962,7 @@ topic: "国风古装"
         vlb.classList.remove("open");
         vlb.classList.remove("closing");
         document.body.style.overflow = "";
-        try { history.replaceState(null, "", "#videos"); } catch (e) {}
+        try { history.replaceState(null, "", location.pathname + location.search); } catch (e) {}
         if (vLastFocus) vLastFocus.focus();
       }
       function closeVlb() {
@@ -3907,7 +4008,7 @@ topic: "国风古装"
       document.getElementById("vlbPromptRetry").addEventListener("click", function () { loadPrompts().catch(function () {}); renderVlbPrompt(); });
       /* 影像灯箱滑动翻页：只认非 video 元素区域，video 本体归原生控件 */
       addSwipe(vlb, function () { vShow(vCurrent - 1); }, function () { vShow(vCurrent + 1); }, function (t) { return t !== vlbVideo; });
-      vlbCopyLink.addEventListener("click", function () { vCopyText(location.href.split("#")[0] + "#v-" + VSORTED[vCurrent].vno, vlbCopyLink); });
+      vlbCopyLink.addEventListener("click", function () { vCopyText("https://aiartg.github.io/#id-" + VSORTED[vCurrent].id, vlbCopyLink); });
       document.getElementById("vlbClose").addEventListener("click", closeVlb);
       document.getElementById("vlbPrev").addEventListener("click", function () { vShow(vCurrent - 1); });
       document.getElementById("vlbNext").addEventListener("click", function () { vShow(vCurrent + 1); });
@@ -4056,11 +4157,18 @@ topic: "国风古装"
         lbScroll.scrollTop = 0;
         preloadWork(current - 1);
         preloadWork(current + 1);
-        try { history.replaceState(null, "", "#no-" + (WORKS.length - current)); } catch (e) {}
+        var pid = postIdOf(w);
+        try { history.replaceState(null, "", pid ? "#id-" + pid : "#no-" + (WORKS.length - current)); } catch (e) {}
       }
       var lbCloseTimer = null;
       function openLb(i, trigger) {
         if (lbCloseTimer) { clearTimeout(lbCloseTimer); lbCloseTimer = null; lb.classList.remove("closing"); }
+        if (vlb.classList.contains("open")) {
+          if (vlbCloseTimer) { clearTimeout(vlbCloseTimer); vlbCloseTimer = null; }
+          vlb.classList.remove("open");
+          vlb.classList.remove("closing");
+          try { vlbVideo.pause(); } catch (e) {}
+        }
         lastFocus = trigger || document.activeElement;
         show(i);
         lb.classList.add("open");
@@ -4072,7 +4180,7 @@ topic: "国风古装"
         lb.classList.remove("open");
         lb.classList.remove("closing");
         document.body.style.overflow = "";
-        try { history.replaceState(null, "", "#gallery"); } catch (e) {}
+        try { history.replaceState(null, "", location.pathname + location.search); } catch (e) {}
         if (lastFocus) lastFocus.focus();
       }
       function closeLb() {
@@ -4113,7 +4221,7 @@ topic: "国风古装"
       lbCopyTop.addEventListener("click", function () { copyPrompt(lbCopyTop); });
       document.getElementById("lbPromptRetry").addEventListener("click", function () { loadPrompts().catch(function () {}); renderLbPrompt(); });
       function copyLink(btn) {
-        var text = location.href.split("#")[0] + "#no-" + (WORKS.length - current);
+        var text = "https://aiartg.github.io/#id-" + postIdOf(WORKS[current]);
         var origHtml = btn.innerHTML;
         function done() {
           btn.textContent = "✓ 已复制";
@@ -4307,6 +4415,38 @@ topic: "国风古装"
       } else {
         showPage("gallery", { hash: false });
       }
+      /* ---------- 稳定深链：#id-<推文ID> 按不可变推文 ID 直达作品（图片/视频皆可，视频切影像页）；
+         旧格式 #no-<编号> / #v-<vno> 在 hash 变化时同样解析，打开后地址栏同步为 #id- 格式。
+         载入时 #no- / #v- 已由上方既有深链打开，此处只补 #id-，避免重复打开。 ---------- */
+      function openFromHash() {
+        var h = location.hash || "";
+        var m = /^#id-(\d+)$/.exec(h);
+        if (m) {
+          var id = m[1];
+          for (var i = 0; i < WORKS.length; i++) {
+            if (postIdOf(WORKS[i]) === id) { showPage("gallery", { hash: false }); openLb(i, null); return; }
+          }
+          for (var j = 0; j < VSORTED.length; j++) {
+            if (VSORTED[j].id === id) { showPage("videos", { hash: false }); openVlb(j, null); return; }
+          }
+          return;
+        }
+        m = /^#no-(\d+)$/.exec(h);
+        if (m) {
+          var no = parseInt(m[1], 10);
+          if (no >= 1 && no <= WORKS.length) { showPage("gallery", { hash: false }); openLb(WORKS.length - no, null); }
+          return;
+        }
+        m = /^#v-(\d+)$/.exec(h);
+        if (m) {
+          var vno = parseInt(m[1], 10);
+          for (var k = 0; k < VSORTED.length; k++) {
+            if (VSORTED[k].vno === vno) { showPage("videos", { hash: false }); openVlb(k, null); return; }
+          }
+        }
+      }
+      window.addEventListener("hashchange", openFromHash);
+      if (/^#id-\d+$/.test(initHash)) openFromHash();
 
       /* ---------- 提示词数据预取：渲染完成后异步进行，不阻塞首屏 ---------- */
       loadPrompts().catch(function () {});
